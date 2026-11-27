@@ -1,5 +1,5 @@
 ﻿define nelayan = Character("Nelayan", color="#ff8c00")
-define siluet = Character("siluet", color="#6360ae")
+define narator = Character("narator", color="#6360ae")
 
 image overlay_gelap = "#0000004d"
 
