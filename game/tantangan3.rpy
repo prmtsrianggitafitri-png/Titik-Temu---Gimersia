@@ -1,5 +1,5 @@
 # ==============================================================================
-# TANTANGAN 3: ARENA HUTAN 150 DETIK, PANEN BANYAK BUAH & SERUDUKAN HEWAN
+# TANTANGAN 3: ARENA HUTAN 150 DETIK, PANEN BANYAK BUAH & TANGKAPAN HEWAN
 # ==============================================================================
 init python:
     import math
@@ -51,6 +51,7 @@ init python:
     sedang_panen3 = False
     progres_panen3 = 0.0
     cooldown_f3 = 0.0
+    hewan_penangkap3 = "monyet"
     status_hutan3 = "Waktu 150 detik! Kelilingi hutan (WASD/Panah), tekan SPASI panen buah, tekan F usir hewan!"
 
     # tiap elemen: {"jenis": "monyet"/"orang_utan", "x": ..., "y": ..., "cd_serudug": 0.0}
@@ -63,7 +64,7 @@ init python:
         global pemain3_x, pemain3_y, arah3, kam3_x, kam3_y
         global t3_kiri, t3_kanan, t3_atas, t3_bawah
         global buah_target3, buah_terakhir3, waktu_hutan3
-        global sedang_panen3, progres_panen3, cooldown_f3, hewan_di_hutan3, status_hutan3
+        global sedang_panen3, progres_panen3, cooldown_f3, hewan_penangkap3, hewan_di_hutan3, status_hutan3
 
         pemain3_x = 800.0
         pemain3_y = 1350.0
@@ -82,10 +83,25 @@ init python:
         sedang_panen3 = False
         progres_panen3 = 0.0
         cooldown_f3 = 0.0
+        hewan_penangkap3 = "monyet"
         hewan_di_hutan3 = []
         status_hutan3 = "Waktu 150 detik! Kelilingi hutan (WASD/Panah), tekan SPASI panen buah, tekan F usir hewan!"
 
         sinkron_kamera3()
+
+    def siapkan_ulang_ronde_hutan3():
+        global t3_kiri, t3_kanan, t3_atas, t3_bawah
+        global sedang_panen3, progres_panen3, cooldown_f3, hewan_di_hutan3, status_hutan3
+
+        t3_kiri = False
+        t3_kanan = False
+        t3_atas = False
+        t3_bawah = False
+        sedang_panen3 = False
+        progres_panen3 = 0.0
+        cooldown_f3 = 0.0
+        hewan_di_hutan3 = []
+        status_hutan3 = "Awas monyet & gorila/orang utan! Tekan SPASI untuk panen buah & tekan F untuk mengusir!"
 
     def sinkron_kamera3():
         global kam3_x, kam3_y
@@ -191,7 +207,7 @@ init python:
 
     def update_hutan_realtime3():
         global pemain3_x, pemain3_y, arah3, buah_target3, waktu_hutan3
-        global sedang_panen3, progres_panen3, cooldown_f3, status_hutan3, hewan_di_hutan3
+        global sedang_panen3, progres_panen3, cooldown_f3, hewan_penangkap3, status_hutan3, hewan_di_hutan3
 
         dt = 0.016
         if cooldown_f3 > 0.0:
@@ -247,7 +263,7 @@ init python:
 
         buah_target3 = buah_ditemukan
 
-        # --- 3. Monyet & Orang Utan Mengejar & Menyeruduk di Peta Hutan ---
+        # --- 3. Monyet & Orang Utan Mengejar & Menangkap di Peta Hutan ---
         if sedang_panen3 and hewan_di_hutan3:
             for h in hewan_di_hutan3:
                 if h["cd_serudug"] > 0.0:
@@ -262,30 +278,20 @@ init python:
                     h["x"] = clamp3(h["x"] + (vx / dist) * kec_hewan * dt, 80.0, MAP3_W - 80.0)
                     h["y"] = clamp3(h["y"] + (vy / dist) * kec_hewan * dt, 80.0, MAP3_H - 80.0)
                 elif h["cd_serudug"] <= 0.0:
-                    # Diseruduk hewan: kurangi ikan jika masih ada, kalau ikan habis kurangi hati 1
-                    if ikan > 0:
-                        ubah_ikan_dan_cek_hati(1)
-                        ket_kena = "Ikan -1!"
-                    else:
-                        kurangi_hati_aman(1)
-                        ket_kena = "Hati -1!"
-                    progres_panen3 = max(0.0, progres_panen3 - 6.0)
-                    h["cd_serudug"] = 0.85
-                    label_hewan = "Monyet" if h["jenis"] == "monyet" else "Orang Utan"
-                    status_hutan3 = "Diseruduk " + label_hewan + "! (" + ket_kena + ") Tekan F untuk mengusir!"
-
-                    if hati <= 0:
-                        sedang_panen3 = False
-                        hewan_di_hutan3 = []
-                        renpy.hide_screen("rpg_hutan_tantangan3")
-                        renpy.jump("ending")
-                        return
+                    hewan_penangkap3 = h["jenis"]
+                    kurangi_hati_aman(1)
+                    sedang_panen3 = False
+                    progres_panen3 = 0.0
+                    hewan_di_hutan3 = []
+                    renpy.hide_screen("rpg_hutan_tantangan3")
+                    renpy.jump("tantangan3_ketangkap_hewan")
+                    return
 
             progres_panen3 = max(0.0, progres_panen3 - 2.5 * dt)
 
 
 # ==============================================================================
-# SCREEN 1 FRAME: PETA HUTAN (150 DETIK, PANEN SPASI & SERUDUKAN HEWAN)
+# SCREEN 1 FRAME: PETA HUTAN (150 DETIK, PANEN SPASI & TANGKAPAN HEWAN)
 # ==============================================================================
 screen rpg_hutan_tantangan3():
     modal True
@@ -393,12 +399,39 @@ screen rpg_hutan_tantangan3():
 # ALUR CERITA TANTANGAN 3
 # ==============================================================================
 label tantangan3:
+    show screen hud_resource_nelayan
     scene black with dissolve
     $ reset_hutan_tantangan3()
 
-    nelayan "Aku masuk ke area hutan... waktuku 150 detik. Ada beberapa titik buah, tapi monyet dan orang utan juga mengintai."
+    nelayan "Aku masuk ke area hutan... waktuku 150 detik. Ada beberapa titik buah, tapi monyet dan gorila/orang utan juga mengintai."
     nelayan "Kelilingi hutan dengan WASD/Panah, tekan SPASI untuk panen buah, dan tekan F untuk mengusir hewan yang mengejar!"
 
     call screen rpg_hutan_tantangan3
 
     jump ending
+
+
+label tantangan3_ketangkap_hewan:
+    $ label_hewan3 = "monyet" if hewan_penangkap3 == "monyet" else "gorila/orang utan"
+
+    scene bg_adegan2a
+    show overlay_gelap
+    with dissolve
+
+    show nelayan_khawatir:
+        xalign 0.95
+        yalign 0.95
+        zoom 1.0
+    with dissolve
+
+    nelayan "Aduh! Aku ketangkap [label_hewan3]... hatiku berkurang 1!"
+
+    if hati > 0:
+        menu:
+            "Ulangi di hutan (Sisa Hati: [hati])":
+                $ siapkan_ulang_ronde_hutan3()
+                call screen rpg_hutan_tantangan3
+                jump ending
+    else:
+        nelayan "Hatiku sudah habis... tapi setidaknya perjalanan ini membawaku sampai di akhir cerita."
+        jump happy_ending
