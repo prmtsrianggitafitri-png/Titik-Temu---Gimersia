@@ -26,14 +26,17 @@ init python:
     waktu_sisa_p2 = 90
     pesan_status_p2 = ""
     ukuran_tile_layar = 145
-    ukuran_tile_asli = 150
+    crop_w_asli = 150
+    crop_h_asli = 150
 
     POSISI_ASAL_P2 = []
     POSISI_TARGET_P2 = []
 
     for baris in range(4):
         for kolom in range(4):
+            # Panel kiri (area keping acak)
             POSISI_ASAL_P2.append((250 + kolom * (ukuran_tile_layar + 8), 260 + baris * (ukuran_tile_layar + 8)))
+            # Panel kanan (papan susun 4x4)
             POSISI_TARGET_P2.append((1060 + kolom * (ukuran_tile_layar + 4), 265 + baris * (ukuran_tile_layar + 4)))
 
     lokasi_keping_p2 = {}
@@ -41,7 +44,8 @@ init python:
     isi_slot_asal_p2 = [None] * 16
 
     def pilih_dan_siapkan_puzzle_p2(kunci):
-        global puzzle_terpilih, waktu_sisa_p2, pesan_status_p2, ukuran_tile_asli
+        global puzzle_terpilih, waktu_sisa_p2, pesan_status_p2
+        global crop_w_asli, crop_h_asli
         global lokasi_keping_p2, isi_slot_target_p2, isi_slot_asal_p2
 
         puzzle_terpilih = kunci
@@ -51,9 +55,11 @@ init python:
         nama_gbr = DATA_PUZZLE_JABAR[kunci]["gambar"]
         try:
             lebar_asli, tinggi_asli = renpy.image_size(nama_gbr)
-            ukuran_tile_asli = int(min(lebar_asli, tinggi_asli) // 4)
+            crop_w_asli = max(1, int(lebar_asli // 4))
+            crop_h_asli = max(1, int(tinggi_asli // 4))
         except Exception:
-            ukuran_tile_asli = 150
+            crop_w_asli = 150
+            crop_h_asli = 150
 
         urutan_acak = list(range(16))
         random.shuffle(urutan_acak)
@@ -79,7 +85,6 @@ init python:
         global pesan_status_p2
 
         drag_aktif = drags[0]
-        # Ambil angka id keping dari drag_name (format: "p2_keping_0" .. "p2_keping_15")
         try:
             keping_id = int(drag_aktif.drag_name.split("_")[-1])
         except Exception:
@@ -92,7 +97,6 @@ init python:
 
         try:
             bagian_drop = drop.drag_name.split("_")
-            # Format: "p2_drop_target_0" atau "p2_drop_asal_0"
             jenis_tujuan = bagian_drop[2]
             idx_tujuan = int(bagian_drop[3])
         except Exception:
@@ -107,13 +111,11 @@ init python:
         else:
             keping_penghuni = isi_slot_asal_p2[idx_tujuan]
 
-        # Kosongkan slot lama keping yang digeser
         if jenis_asal == "target":
             isi_slot_target_p2[idx_asal] = None
         else:
             isi_slot_asal_p2[idx_asal] = None
 
-        # Jika slot tujuan sudah ada keping lain, tukar posisinya
         if keping_penghuni is not None and keping_penghuni != keping_id:
             lokasi_keping_p2[keping_penghuni] = (jenis_asal, idx_asal)
             if jenis_asal == "target":
@@ -121,7 +123,6 @@ init python:
             else:
                 isi_slot_asal_p2[idx_asal] = keping_penghuni
 
-        # Pasang keping aktif ke slot tujuan
         lokasi_keping_p2[keping_id] = (jenis_tujuan, idx_tujuan)
         if jenis_tujuan == "target":
             isi_slot_target_p2[idx_tujuan] = keping_id
@@ -134,7 +135,6 @@ init python:
         jumlah_pas = sum(1 for i in range(16) if isi_slot_target_p2[i] == i)
         pesan_status_p2 = "Kepingan di posisi tepat: " + str(jumlah_pas) + "/16"
 
-        # Otomatis lanjut jika seluruh 16 keping sudah pas
         if puzzle_sudah_benar_p2():
             renpy.hide_screen("dragdrop_tantangan2")
             renpy.jump("tantangan2_berhasil")
@@ -230,7 +230,6 @@ screen dragdrop_tantangan2():
     add "bg_adegan2a"
     add "#0a0e17e6"
 
-    # Header atas: Judul, Status, Timer, dan Tombol Selesai
     frame:
         background "#141a26f2"
         xsize 1640
@@ -326,7 +325,7 @@ screen dragdrop_tantangan2():
                 fixed:
                     xysize (ukuran_tile_layar, ukuran_tile_layar)
                     add Crop(
-                        (kolom_k * ukuran_tile_asli, baris_k * ukuran_tile_asli, ukuran_tile_asli, ukuran_tile_asli),
+                        (kolom_k * crop_w_asli, baris_k * crop_h_asli, crop_w_asli, crop_h_asli),
                         nama_gambar_aktif
                     ):
                         xysize (ukuran_tile_layar, ukuran_tile_layar)
