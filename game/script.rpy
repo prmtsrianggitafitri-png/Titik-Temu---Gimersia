@@ -54,6 +54,7 @@ style say_dialogue:
 # HUD status Hati, Ikan, dan Makanan
 screen hud_resource_nelayan():
     tag hud_resource
+    zorder 100
     frame:
         background "#0d131ad9"
         xpadding 18
@@ -90,8 +91,7 @@ screen hud_resource_nelayan():
                         xysize (32, 32)
                         yalign 0.5
                 text "Makanan: [makanan]" size 20 color "#a3e635" bold True yalign 0.5
-
-
+                
 # screen input nama karakter
 screen input_nama_nelayan():
     modal True

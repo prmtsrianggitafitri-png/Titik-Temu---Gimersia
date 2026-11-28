@@ -10,15 +10,7 @@ init python:
 
 
 label ending:
-    hide screen hud_resource_nelayan
     $ skor_akhir, status_happy = hitung_hasil_ending()
-
-    scene bg_adegan2a
-    show overlay_gelap
-    with dissolve
-
-    narator "Perjalanan panjang [nama_nelayan] melewati laut, puzzle budaya, dan hutan telah berakhir."
-    narator "Rekap akhir — Hati: [hati] (x25 = [hati * 25]), Makanan: [makanan] (x20 = [makanan * 20]), Ikan: [ikan] (x10 = [ikan * 10]). Total Skor: [skor_akhir]."
 
     if status_happy:
         jump happy_ending
@@ -59,7 +51,7 @@ label bad_ending:
     with dissolve
 
     nelayan "Perjalanan ini menguras banyak tenaga... bekal dan kondisi belum cukup untuk pulang dengan tenang."
-    narator "BAD ENDING — [nama_nelayan] harus menanggung akibat dari perjalanan yang berat (Skor Akhir: [skor_akhir])."
+    narator "BAD ENDING — [nama_nelayan] harus menanggung akibat dari perjalanan yang berat."
 
     menu:
         "Coba lagi dari awal":

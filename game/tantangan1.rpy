@@ -38,11 +38,12 @@ init python:
     gerak_atas = False
     gerak_bawah = False
 
-    # --- Pengaturan Mini-Game Berlayar Setelah Naik Perahu ---
+    # --- Pengaturan Mini-Game Berlayar Setelah Naik Perahu (Target ~90 Detik) ---
     ketahanan_perahu = 100         # Nyawa/ketahanan perahu (0 = gagal, >0 = aman)
     jarak_ditempuh = 0.0           # Jarak berlayar yang sudah ditempuh
     target_jarak_laut = 3600.0     # Target jarak sampai selesai berlayar
-    kecepatan_maju_laut = 7.5      # Kecepatan maju otomatis ke atas (ombak & progres)
+    kecepatan_maju_laut = 1.92     # Kecepatan maju progres (~40/detik -> ~90 detik hingga 100%)
+    kecepatan_scroll_laut = 7.5    # Kecepatan visual scrolling tilemap laut ke bawah
     kecepatan_belok = 9.0          # Kecepatan geser kiri/kanan saat menghindari rintangan
 
     jumlah_kena_obstacle1 = 0      # Hitungan kena obstacle (tiap 3x mengurangi 1 hati)
@@ -52,7 +53,7 @@ init python:
     batas_kiri_laut = 360.0        # Batas gerak kiri di area laut
     batas_kanan_laut = 1560.0      # Batas gerak kanan di area laut
 
-    bg_laut_offset_y = 0.0         # Offset animasi garis ombak bergerak ke bawah
+    bg_laut_offset_y = 0.0         # Offset animasi tilemap laut bergerak ke bawah
     rintangan_laut = []            # List rintangan aktif: [x, y, radius, cooldown_tabrak]
     spawn_cooldown = 0.0           # Timer jeda kemunculan rintangan baru
 
@@ -185,9 +186,9 @@ init python:
         kapal_x = clamp(kapal_x + (dx * kecepatan_belok), batas_kiri_laut, batas_kanan_laut)
         kapal_y = clamp(kapal_y + (dy * kecepatan_belok), 220.0, 920.0)
 
-        # Pergerakan otomatis ke arah atas (diwakili bertambahnya jarak & ombak bergerak ke bawah)
+        # Progres berlayar ~90 detik menuju 100%, sementara tilemap laut tetap melaju mulus
         jarak_ditempuh += kecepatan_maju_laut
-        bg_laut_offset_y = (bg_laut_offset_y + kecepatan_maju_laut * 1.4) % 1080.0
+        bg_laut_offset_y = (bg_laut_offset_y + kecepatan_scroll_laut * 1.4) % 920.0
 
         # Memunculkan rintangan baru secara berkala dari atas jalur laut
         spawn_cooldown -= 0.016
@@ -200,7 +201,7 @@ init python:
 
         sisa_rintangan = []
         for r in rintangan_laut:
-            r[1] += kecepatan_maju_laut * 1.35
+            r[1] += kecepatan_scroll_laut * 1.35
             if r[3] > 0.0:
                 r[3] = max(0.0, r[3] - 0.016)
 
@@ -315,6 +316,7 @@ screen berlayar_tantangan1():
 
     # Persentase progres berlayar (0% - 100%)
     $ persen_jarak = int(min(100, (jarak_ditempuh / target_jarak_laut) * 100))
+    $ scroll_y = int(bg_laut_offset_y)
 
     add "#071019"
 
@@ -326,17 +328,22 @@ screen berlayar_tantangan1():
         ysize 920
         background "#0b1926"
 
-        # Garis ombak bergerak ke bawah agar perahu terasa melaju ke atas
-        for i in range(-1, 7):
-            $ garis_y = int(((i * 150) + (bg_laut_offset_y * 0.45)) % 960)
-            add Solid("#16324a", xsize=1260, ysize=4):
-                xpos 30
-                ypos garis_y
+        # Tilemap laut bergerak ke bawah secara mulus agar perahu terasa melaju ke atas
+        add "tilemap_laut":
+            xysize (1320, 920)
+            xpos 0
+            ypos (scroll_y - 920)
 
-        # Render rintangan yang turun ke arah perahu
+        add "tilemap_laut":
+            xysize (1320, 920)
+            xpos 0
+            ypos scroll_y
+
+        # Render rintangan batu karang (baru_karang) yang turun ke arah perahu
         for r in rintangan_laut:
-            $ diam = int(r[2] * 2)
-            add Solid("#3d4659", xsize=diam, ysize=diam):
+            $ diam = int(r[2] * 7)
+            add "batu_karang":
+                xysize (diam, diam)
                 xpos int(r[0] - 300)
                 ypos int(r[1] - 80)
                 anchor (0.5, 0.5)
@@ -348,7 +355,7 @@ screen berlayar_tantangan1():
             anchor (0.5, 0.5)
             zoom 0.22
 
-    # HUD ketahanan perahu & progres jarak berlayar
+    # HUD ketahanan perahu & progres jarak berlayar (ditampilkan dalam persentase)
     frame:
         background "#0d131aee"
         xpadding 22
