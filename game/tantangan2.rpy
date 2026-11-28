@@ -403,4 +403,4 @@ label tantangan2_berhasil:
     hide expression info_menang["gambar"]
     with dissolve
 
-    return
+    jump tantangan3

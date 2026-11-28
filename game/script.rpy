@@ -29,9 +29,9 @@ screen tombol_otw_perahu():
 
     imagebutton:
         at transform:
-            zoom 0.4
-        idle "ganti_button_otw_perahu.png"
-        hover "ganti_button_otw_perahu_hover.png"
+            zoom 0.3
+        idle "button_otw_perahu.png"
+        hover "button_otw_perahu_hover.png"
         xalign 0.1
         yalign 0.4
         action Jump("tantangan1")

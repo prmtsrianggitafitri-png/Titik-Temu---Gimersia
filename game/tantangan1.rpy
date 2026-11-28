@@ -25,8 +25,8 @@ init python:
         "belakang": "nelayan_belakang.png",
     }
 
-    perahu_x = 2480.0              # Koordinat X target perahu di dunia map (dekat ujung dermaga)
-    perahu_y = 1230.0              # Koordinat Y target perahu di dunia map
+    perahu_x = 3280.0              # Koordinat X target perahu di dunia map (dekat ujung dermaga)
+    perahu_y = 1300.0              # Koordinat Y target perahu di dunia map
     jarak_sampai = 110.0           # Batas jarak (piksel) dianggap sudah sampai ke perahu
 
     kamera_x = pemain_x            # Posisi pusat kamera X di dunia map
@@ -237,17 +237,17 @@ screen rpg_tantangan1():
     add "#000000"
 
     # Background tilemap pulau yang di-zoom dan digeser mengikuti kamera
-    add "images/bg/ganti_bg_tantangan1a.jpg":
+    add "images/bg/ganti_bg_tantangan1a.png":
         xysize (int(MAP_W), int(MAP_H))
         xpos offset_map_x
         ypos offset_map_y
 
     # Target perahu di dalam dunia map
-    add "ganti_perahu_tujuan":
+    add "perahu_tujuan":
         xpos layar_perahu_x
         ypos layar_perahu_y
         anchor (0.5, 0.5)
-        zoom 0.55
+        zoom 0.30
 
     # Sprite karakter nelayan sesuai arah hadapan saat ini
     add sprite_arah[arah_hadapan]:
