@@ -28,6 +28,7 @@ init python:
     ukuran_tile_layar = 145
     crop_w_asli = 150
     crop_h_asli = 150
+    jumlah_loop_p2 = 0
 
     POSISI_ASAL_P2 = []
     POSISI_TARGET_P2 = []
@@ -42,6 +43,13 @@ init python:
     lokasi_keping_p2 = {}
     isi_slot_target_p2 = [None] * 16
     isi_slot_asal_p2 = [None] * 16
+
+    def catat_loop_puzzle_p2():
+        global jumlah_loop_p2
+        ubah_ikan_dan_cek_hati(1)
+        jumlah_loop_p2 += 1
+        if jumlah_loop_p2 % 3 == 0:
+            kurangi_hati_aman(1)
 
     def pilih_dan_siapkan_puzzle_p2(kunci):
         global puzzle_terpilih, waktu_sisa_p2, pesan_status_p2
@@ -136,6 +144,7 @@ init python:
         pesan_status_p2 = "Kepingan di posisi tepat: " + str(jumlah_pas) + "/16"
 
         if puzzle_sudah_benar_p2():
+            tambah_makanan_aman(1)
             renpy.hide_screen("dragdrop_tantangan2")
             renpy.jump("tantangan2_berhasil")
 
@@ -143,11 +152,17 @@ init python:
         global pesan_status_p2
 
         if puzzle_sudah_benar_p2():
+            tambah_makanan_aman(1)
             renpy.hide_screen("dragdrop_tantangan2")
             renpy.jump("tantangan2_berhasil")
         else:
+            catat_loop_puzzle_p2()
+            if hati <= 0:
+                renpy.hide_screen("dragdrop_tantangan2")
+                renpy.jump("ending")
+                return
             jumlah_pas = sum(1 for i in range(16) if isi_slot_target_p2[i] == i)
-            pesan_status_p2 = "Belum lengkap/tepat (" + str(jumlah_pas) + "/16 pas). Terus susun sebelum waktu habis!"
+            pesan_status_p2 = "Belum tepat (" + str(jumlah_pas) + "/16 pas). Ikan -1 (tiap 3x ulang Hati -1)."
 
     def tick_timer_puzzle_p2():
         global waktu_sisa_p2
@@ -363,7 +378,7 @@ label tantangan2:
         parallel:
             easein 0.25 alpha 1.0
 
-    narator "Terima kasih karena kamu telah membawa nelayan sampai di tepi daratan"
+    narator "Terima kasih karena kamu telah membawa [nama_nelayan] sampai di tepi daratan"
     narator "Sebelum melanjutkan perjalanan, kamu harus menyusun puzzle terlebih dulu untuk menghasilkan suatu gambar."
 
     call screen popup_pilih_puzzle_p2
@@ -374,11 +389,15 @@ label tantangan2_mulai_main:
 
 
 label tantangan2_gagal_waktu:
+    $ catat_loop_puzzle_p2()
+    if hati <= 0:
+        jump ending
+
     scene bg_adegan2a
     show overlay_gelap
     with dissolve
 
-    narator "Waktu 90 detik telah habis dan susunan gambarnya belum tepat. Ayo susun kembali sampai berhasil!"
+    narator "Waktu 90 detik telah habis dan susunan gambarnya belum tepat. Ikan berkurang 1 (tiap 3x ulang Hati berkurang 1). Ayo susun kembali!"
 
     $ pilih_dan_siapkan_puzzle_p2(puzzle_terpilih)
     jump tantangan2_mulai_main

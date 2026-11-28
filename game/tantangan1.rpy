@@ -45,6 +45,8 @@ init python:
     kecepatan_maju_laut = 7.5      # Kecepatan maju otomatis ke atas (ombak & progres)
     kecepatan_belok = 9.0          # Kecepatan geser kiri/kanan saat menghindari rintangan
 
+    jumlah_kena_obstacle1 = 0      # Hitungan kena obstacle (tiap 3x mengurangi 1 hati)
+
     kapal_x = 960.0                # Posisi X perahu pemain di layar laut
     kapal_y = 790.0                # Posisi Y perahu pemain di layar laut
     batas_kiri_laut = 360.0        # Batas gerak kiri di area laut
@@ -148,6 +150,7 @@ init python:
         global ketahanan_perahu, jarak_ditempuh, kapal_x, kapal_y
         global bg_laut_offset_y, rintangan_laut, spawn_cooldown
         global layar_kiri, layar_kanan, layar_atas, layar_bawah
+        global jumlah_kena_obstacle1
 
         ketahanan_perahu = 100
         jarak_ditempuh = 0.0
@@ -160,11 +163,13 @@ init python:
         layar_kanan = False
         layar_atas = False
         layar_bawah = False
+        jumlah_kena_obstacle1 = 0
 
     def update_berlayar_tantangan1():
         # Loop logika berlayar: gerak kapal, scrolling ombak, spawn rintangan, & deteksi tabrakan
         global ketahanan_perahu, jarak_ditempuh, kapal_x, kapal_y
         global bg_laut_offset_y, rintangan_laut, spawn_cooldown
+        global jumlah_kena_obstacle1
 
         dx = 0.0
         dy = 0.0
@@ -204,6 +209,15 @@ init python:
             if jarak_tabrak <= (r[2] + 42.0) and r[3] <= 0.0:
                 ketahanan_perahu = max(0, ketahanan_perahu - 25)
                 r[3] = 0.8
+                # Tiap kena obstacle kurangi ikan 1; tiap 3x kena obstacle kurangi hati 1
+                ubah_ikan_dan_cek_hati(1)
+                jumlah_kena_obstacle1 += 1
+                if jumlah_kena_obstacle1 % 3 == 0:
+                    kurangi_hati_aman(1)
+                    if hati <= 0:
+                        renpy.hide_screen("berlayar_tantangan1")
+                        renpy.jump("ending")
+                        return
 
             if r[1] < 1180.0:
                 sisa_rintangan.append(r)
@@ -214,6 +228,7 @@ init python:
             renpy.hide_screen("berlayar_tantangan1")
             renpy.jump("tantangan1_kapal_gagal")
         elif jarak_ditempuh >= target_jarak_laut:
+            tambah_makanan_aman(1)
             renpy.hide_screen("berlayar_tantangan1")
             renpy.jump("tantangan1_berhasil_berlayar")
 
@@ -238,6 +253,8 @@ screen rpg_tantangan1():
 
     # Background tilemap pulau yang di-zoom dan digeser mengikuti kamera
     add "images/bg/ganti_bg_tantangan1a.png":
+        at transform:
+            matrixcolor BrightnessMatrix(-0.35)
         xysize (int(MAP_W), int(MAP_H))
         xpos offset_map_x
         ypos offset_map_y

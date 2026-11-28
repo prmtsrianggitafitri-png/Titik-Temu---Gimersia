@@ -1,5 +1,5 @@
 # ==============================================================================
-# TANTANGAN 3: KEJAR-KEJARAN MONYET & ORANG UTAN LANGSUNG DI PETA HUTAN
+# TANTANGAN 3: ARENA HUTAN 150 DETIK, PANEN BANYAK BUAH & SERUDUKAN HEWAN
 # ==============================================================================
 init python:
     import math
@@ -17,7 +17,6 @@ init python:
     kec_jalan3 = 6.8
     arah3 = "kanan"
 
-    # Sprite karakter 4 arah tengok (sesuaikan dengan nama file di folder images/)
     SPRITE_ARAH3 = {
         "kanan":    "nelayan_kanan.png",
         "kiri":     "nelayan_kiri.png",
@@ -44,17 +43,17 @@ init python:
     ]
 
     buah_target3 = None
+    buah_terakhir3 = None
     jarak_dekat_buah3 = 130.0
 
-    # --- State Panen & Hewan Pengejar di Dalam Peta Hutan ---
+    # --- State Arena 150 Detik, Panen & Hewan Pengejar ---
+    waktu_hutan3 = 150.0
     sedang_panen3 = False
     progres_panen3 = 0.0
-    nyawa_pemain3 = 100.0
     cooldown_f3 = 0.0
-    status_hutan3 = "WASD/Panah: Kelilingi hutan & dekati buah. Tekan SPASI untuk panen, tekan F untuk usir hewan!"
+    status_hutan3 = "Waktu 150 detik! Kelilingi hutan (WASD/Panah), tekan SPASI panen buah, tekan F usir hewan!"
 
-    # Hewan yang mengejar di koordinat dunia map hutan:
-    # tiap elemen: {"jenis": "monyet"/"orang_utan", "x": ..., "y": ..., "cd_serang": 0.0}
+    # tiap elemen: {"jenis": "monyet"/"orang_utan", "x": ..., "y": ..., "cd_serudug": 0.0}
     hewan_di_hutan3 = []
 
     def clamp3(val, lo, hi):
@@ -63,8 +62,8 @@ init python:
     def reset_hutan_tantangan3():
         global pemain3_x, pemain3_y, arah3, kam3_x, kam3_y
         global t3_kiri, t3_kanan, t3_atas, t3_bawah
-        global buah_target3, sedang_panen3, progres_panen3, nyawa_pemain3
-        global cooldown_f3, hewan_di_hutan3, status_hutan3
+        global buah_target3, buah_terakhir3, waktu_hutan3
+        global sedang_panen3, progres_panen3, cooldown_f3, hewan_di_hutan3, status_hutan3
 
         pemain3_x = 800.0
         pemain3_y = 1350.0
@@ -78,12 +77,13 @@ init python:
             b["diambil"] = False
 
         buah_target3 = None
+        buah_terakhir3 = None
+        waktu_hutan3 = 150.0
         sedang_panen3 = False
         progres_panen3 = 0.0
-        nyawa_pemain3 = 100.0
         cooldown_f3 = 0.0
         hewan_di_hutan3 = []
-        status_hutan3 = "WASD/Panah: Kelilingi hutan & dekati buah. Tekan SPASI untuk panen, tekan F untuk usir hewan!"
+        status_hutan3 = "Waktu 150 detik! Kelilingi hutan (WASD/Panah), tekan SPASI panen buah, tekan F usir hewan!"
 
         sinkron_kamera3()
 
@@ -108,18 +108,18 @@ init python:
                 "jenis": "monyet",
                 "x": clamp3(bx + random.choice([-280.0, 280.0]), 120.0, MAP3_W - 120.0),
                 "y": clamp3(by - 140.0, 120.0, MAP3_H - 120.0),
-                "cd_serang": 0.0,
+                "cd_serudug": 0.0,
             },
             {
                 "jenis": "orang_utan",
                 "x": clamp3(bx + random.choice([-340.0, 340.0]), 120.0, MAP3_W - 120.0),
                 "y": clamp3(by + 160.0, 120.0, MAP3_H - 120.0),
-                "cd_serang": 0.0,
+                "cd_serudug": 0.0,
             },
         ]
 
     def aksi_spasi_hutan3():
-        global sedang_panen3, progres_panen3, buah_target3, status_hutan3, hewan_di_hutan3
+        global sedang_panen3, progres_panen3, buah_target3, buah_terakhir3, status_hutan3, hewan_di_hutan3
 
         terdekat = None
         jarak_terdekat = 999999.0
@@ -131,7 +131,7 @@ init python:
                     terdekat = b
 
         if terdekat is None:
-            status_hutan3 = "Dekati dulu salah satu buah di hutan lalu tekan SPASI!"
+            status_hutan3 = "Dekati dulu salah satu buah yang belum diambil lalu tekan SPASI!"
             return
 
         if not sedang_panen3 or buah_target3 is not terdekat:
@@ -139,22 +139,32 @@ init python:
             sedang_panen3 = True
             progres_panen3 = 0.0
             munculkan_hewan_di_hutan3(terdekat["x"], terdekat["y"])
-            status_hutan3 = "Monyet & Orang Utan mengejar di hutan! Terus tekan SPASI untuk ambil " + terdekat["nama"] + " & tekan F untuk mengusirnya!"
+            status_hutan3 = "Hewan mengejar! Tekan SPASI untuk panen " + terdekat["nama"] + " & tekan F untuk mengusirnya!"
 
         ada_hewan_mepet = any(
             math.hypot(pemain3_x - h["x"], pemain3_y - h["y"]) <= 85.0
             for h in hewan_di_hutan3
         )
 
-        tambahan = 4.0 if ada_hewan_mepet else 8.0
+        tambahan = 4.5 if ada_hewan_mepet else 8.5
         progres_panen3 = min(100.0, progres_panen3 + tambahan)
 
+        # Dapat 1 buah -> tambah makanan, hapus buah ini, tapi lanjut di arena hutan untuk ambil buah lain
         if progres_panen3 >= 100.0:
             terdekat["diambil"] = True
+            buah_terakhir3 = terdekat
+            tambah_makanan_aman(1)
             sedang_panen3 = False
+            progres_panen3 = 0.0
             hewan_di_hutan3 = []
-            renpy.hide_screen("rpg_hutan_tantangan3")
-            renpy.jump("tantangan3_buah_didapat")
+            buah_target3 = None
+
+            sisa_buah = sum(1 for b in BUAH3_TITIK if not b["diambil"])
+            if sisa_buah <= 0:
+                renpy.hide_screen("rpg_hutan_tantangan3")
+                renpy.jump("ending")
+            else:
+                status_hutan3 = "Dapat " + terdekat["nama"] + " (+1 Makanan)! Sisa " + str(sisa_buah) + " titik buah lagi, lanjut kelilingi hutan!"
 
     def aksi_bertarung_f_hutan3():
         global cooldown_f3, status_hutan3, hewan_di_hutan3
@@ -171,21 +181,30 @@ init python:
             if dist <= 260.0:
                 if dist < 1.0:
                     vx, vy, dist = 1.0, 0.0, 1.0
-                h["x"] = clamp3(h["x"] + (vx / dist) * 150.0, 80.0, MAP3_W - 80.0)
-                h["y"] = clamp3(h["y"] + (vy / dist) * 150.0, 80.0, MAP3_H - 80.0)
-                h["cd_serang"] = 0.45
+                h["x"] = clamp3(h["x"] + (vx / dist) * 155.0, 80.0, MAP3_W - 80.0)
+                h["y"] = clamp3(h["y"] + (vy / dist) * 155.0, 80.0, MAP3_H - 80.0)
+                h["cd_serudug"] = 0.50
                 terdorong += 1
 
         if terdorong > 0:
-            status_hutan3 = "Hewan terdorong mundur di hutan! Cepat tekan SPASI untuk memanen!"
+            status_hutan3 = "Hewan terdorong mundur! Cepat tekan SPASI lagi untuk panen buah!"
 
     def update_hutan_realtime3():
-        global pemain3_x, pemain3_y, arah3, buah_target3
-        global sedang_panen3, progres_panen3, nyawa_pemain3, cooldown_f3, status_hutan3, hewan_di_hutan3
+        global pemain3_x, pemain3_y, arah3, buah_target3, waktu_hutan3
+        global sedang_panen3, progres_panen3, cooldown_f3, status_hutan3, hewan_di_hutan3
 
         dt = 0.016
         if cooldown_f3 > 0.0:
             cooldown_f3 = max(0.0, cooldown_f3 - dt)
+
+        # Timer arena hutan 150 detik (2,5 menit)
+        waktu_hutan3 = max(0.0, waktu_hutan3 - dt)
+        if waktu_hutan3 <= 0.0:
+            sedang_panen3 = False
+            hewan_di_hutan3 = []
+            renpy.hide_screen("rpg_hutan_tantangan3")
+            renpy.jump("ending")
+            return
 
         # --- 1. Jalan & Tengok 4 Arah di Peta Hutan ---
         dx = 0.0
@@ -228,16 +247,11 @@ init python:
 
         buah_target3 = buah_ditemukan
 
-        if buah_target3 is not None and not sedang_panen3:
-            status_hutan3 = "Di dekat " + buah_target3["nama"] + "! Tekan SPASI cepat untuk panen (awasi monyet & orang utan)!"
-        elif buah_target3 is None and not sedang_panen3:
-            status_hutan3 = "Kelilingi hutan (WASD / Panah) & dekati titik buah yang tersedia."
-
-        # --- 3. Monyet & Orang Utan Mengejar Langsung di Dalam Peta Hutan ---
+        # --- 3. Monyet & Orang Utan Mengejar & Menyeruduk di Peta Hutan ---
         if sedang_panen3 and hewan_di_hutan3:
             for h in hewan_di_hutan3:
-                if h["cd_serang"] > 0.0:
-                    h["cd_serang"] = max(0.0, h["cd_serang"] - dt)
+                if h["cd_serudug"] > 0.0:
+                    h["cd_serudug"] = max(0.0, h["cd_serudug"] - dt)
 
                 vx = pemain3_x - h["x"]
                 vy = pemain3_y - h["y"]
@@ -247,24 +261,31 @@ init python:
                 if dist > 45.0:
                     h["x"] = clamp3(h["x"] + (vx / dist) * kec_hewan * dt, 80.0, MAP3_W - 80.0)
                     h["y"] = clamp3(h["y"] + (vy / dist) * kec_hewan * dt, 80.0, MAP3_H - 80.0)
-                elif h["cd_serang"] <= 0.0:
-                    nyawa_pemain3 = max(0.0, nyawa_pemain3 - 14.0)
-                    progres_panen3 = max(0.0, progres_panen3 - 5.0)
-                    h["cd_serang"] = 0.65
+                elif h["cd_serudug"] <= 0.0:
+                    # Diseruduk hewan: kurangi ikan jika masih ada, kalau ikan habis kurangi hati 1
+                    if ikan > 0:
+                        ubah_ikan_dan_cek_hati(1)
+                        ket_kena = "Ikan -1!"
+                    else:
+                        kurangi_hati_aman(1)
+                        ket_kena = "Hati -1!"
+                    progres_panen3 = max(0.0, progres_panen3 - 6.0)
+                    h["cd_serudug"] = 0.85
                     label_hewan = "Monyet" if h["jenis"] == "monyet" else "Orang Utan"
-                    status_hutan3 = label_hewan + " menyerang! Tekan F untuk mengusirnya!"
+                    status_hutan3 = "Diseruduk " + label_hewan + "! (" + ket_kena + ") Tekan F untuk mengusir!"
+
+                    if hati <= 0:
+                        sedang_panen3 = False
+                        hewan_di_hutan3 = []
+                        renpy.hide_screen("rpg_hutan_tantangan3")
+                        renpy.jump("ending")
+                        return
 
             progres_panen3 = max(0.0, progres_panen3 - 2.5 * dt)
 
-            if nyawa_pemain3 <= 0.0:
-                sedang_panen3 = False
-                hewan_di_hutan3 = []
-                renpy.hide_screen("rpg_hutan_tantangan3")
-                renpy.jump("tantangan3_gagal_hewan")
-
 
 # ==============================================================================
-# SCREEN 1 FRAME: PETA HUTAN (JALAN, PANEN SPASI & DIKEJAR MONYET/ORANG UTAN)
+# SCREEN 1 FRAME: PETA HUTAN (150 DETIK, PANEN SPASI & SERUDUKAN HEWAN)
 # ==============================================================================
 screen rpg_hutan_tantangan3():
     modal True
@@ -276,7 +297,7 @@ screen rpg_hutan_tantangan3():
     $ p_layar_y = int(off_y + pemain3_y)
 
     $ p_panen = int(progres_panen3)
-    $ p_nyawa = int(nyawa_pemain3)
+    $ sisa_detik3 = int(math.ceil(waktu_hutan3))
 
     add "#09170d"
 
@@ -314,39 +335,31 @@ screen rpg_hutan_tantangan3():
         anchor (0.5, 0.5)
         zoom 0.130
 
-    # HUD status & bar aksi
+    # HUD status, timer 150 detik & bar panen
     frame:
         background "#000000bb"
         xpadding 22
         ypadding 14
         xpos 360
         ypos 25
-        xsize 1180
+        xsize 1120
 
         has vbox
         spacing 8
 
-        text "[status_hutan3]" size 20 color "#ffffff"
+        hbox:
+            xfill True
+            text "[status_hutan3]" size 19 color "#ffffff" yalign 0.5
+            text "Sisa Waktu: [sisa_detik3]d" size 21 color "#fbbf24" bold True xalign 1.0 yalign 0.5
 
         if sedang_panen3 or progres_panen3 > 0.0:
-            hbox:
-                spacing 28
-
-                vbox:
-                    spacing 4
-                    text "Panen [buah_target3['nama'] if buah_target3 else 'Buah'] (SPASI): [p_panen]%" size 19 color "#a3e635" bold True
-                    bar:
-                        value AnimatedValue(float(p_panen), 100.0, 0.1)
-                        xsize 340
-                        ysize 18
-
-                vbox:
-                    spacing 4
-                    text "Nyawa (Tekan F Usir Hewan): [p_nyawa]%" size 19 color "#f87171" bold True
-                    bar:
-                        value AnimatedValue(float(p_nyawa), 100.0, 0.1)
-                        xsize 340
-                        ysize 18
+            vbox:
+                spacing 4
+                text "Panen [buah_target3['nama'] if buah_target3 else 'Buah'] (SPASI): [p_panen]%" size 19 color "#a3e635" bold True
+                bar:
+                    value AnimatedValue(float(p_panen), 100.0, 0.1)
+                    xsize 420
+                    ysize 18
 
     # Kontrol gerak WASD / Panah
     key "K_LEFT"        action SetVariable("t3_kiri", True)
@@ -383,51 +396,9 @@ label tantangan3:
     scene black with dissolve
     $ reset_hutan_tantangan3()
 
-    nelayan "Aku masuk ke area hutan... ada beberapa titik buah di sekitar sini, tapi monyet dan orang utan juga mengintai."
-    nelayan "Kelilingi hutan dengan WASD/Panah, lalu tekan SPASI cepat di dekat buah sambil tekan F untuk mengusir hewan yang mengejar!"
+    nelayan "Aku masuk ke area hutan... waktuku 150 detik. Ada beberapa titik buah, tapi monyet dan orang utan juga mengintai."
+    nelayan "Kelilingi hutan dengan WASD/Panah, tekan SPASI untuk panen buah, dan tekan F untuk mengusir hewan yang mengejar!"
 
     call screen rpg_hutan_tantangan3
 
-
-label tantangan3_gagal_hewan:
-    scene bg_adegan2a
-    show overlay_gelap
-    with dissolve
-
-    show nelayan_khawatir:
-        xalign 0.95
-        yalign 0.95
-        zoom 0.5
-    with dissolve
-
-    nelayan "Aduh, monyet dan orang utannya terlalu agresif! Aku harus tekan F untuk mengusirnya sambil ngebut tekan SPASI!"
-
-    menu:
-        "Coba lagi di hutan":
-            $ nyawa_pemain3 = 100.0
-            $ progres_panen3 = 0.0
-            $ sedang_panen3 = False
-            $ hewan_di_hutan3 = []
-            call screen rpg_hutan_tantangan3
-
-
-label tantangan3_buah_didapat:
-    $ nama_buah_dapat = buah_target3["nama"] if buah_target3 else "Buah"
-    $ gbr_buah_dapat = buah_target3["gambar"] if buah_target3 else "pisang"
-
-    scene bg_adegan2a
-    show overlay_gelap
-    with dissolve
-
-    show expression gbr_buah_dapat:
-        xalign 0.5
-        yalign 0.42
-        xysize (260, 260)
-    with dissolve
-
-    nelayan "Berhasil dapat [nama_buah_dapat]! Sekarang aku bisa melanjutkan perjalanan."
-
-    hide expression gbr_buah_dapat
-    with dissolve
-
-    return
+    jump ending
