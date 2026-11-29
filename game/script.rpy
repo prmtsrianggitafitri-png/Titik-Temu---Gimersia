@@ -33,7 +33,7 @@ init python:
 
 
 style window:
-    background "#0b0c10e6"
+    background None
     xalign 0.5
     yalign 0.96
     xsize 1680
@@ -167,7 +167,7 @@ screen tombol_otw_perahu():
         idle "button_otw_perahu.png"
         hover "button_otw_perahu_hover.png"
         xalign 0.1
-        yalign 0.4
+        yalign 1.0
         action Jump("tantangan1")
 
 # mulai
@@ -195,13 +195,13 @@ label start:
     show nelayan _kuyup:
         xalign 0.95
         yalign 0.95
-        zoom 0.5
+        zoom 2.0
     with dissolve
 
     nelayan "Lumayan hasil tangkapan ikan untuk hari ini. Semoga cukup untuk mereka di rumah."
     nelayan "Rasanya aku ingin menepi sebentar untuk beristirahat"
 
-    hide nelayan
+    hide nelayan_kuyup
     hide overlay_gelap
     with dissolve
 
@@ -217,7 +217,7 @@ label start:
     show nelayan:
         xalign 0.95
         yalign 0.95
-        zoom 1.0
+        zoom 2.0
     with dissolve
 
     nelayan "Aku akan beristirahat untuk sementara waktu"
@@ -226,11 +226,14 @@ label start:
     hide overlay_gelap
     with dissolve
 
+    stop music fadeout 5.0
+
     show expression Movie(play="images/video/ganti_adegan2video1.webm", size=(1920, 1080)) as bg_vid
     pause 15.0
     hide bg_vid with dissolve
 
     #adegan 3
+    play music "<from 180>audio/after_mimpi.ogg"
     scene bg_adegan2a:
         xoffset -24
         yoffset 6
@@ -253,19 +256,10 @@ label start:
     show nelayan_khawatir:
         xalign 0.95
         yalign 0.95
-        zoom 1.0
-        alpha 0.2
-        xoffset 20
-        pause 0.04
-        alpha 1.0
-        xoffset -15
-        pause 0.04
-        xoffset 8
-        pause 0.04
-        xoffset 0
+        zoom 2.0
     with dissolve
 
-    nelayan "Kemapa aku bisa mimpi buruk seperti itu?"
+    nelayan "Kenapa aku bisa mimpi buruk seperti itu?"
     nelayan "Sebaiknya aku harus segera pulang"
 
     call screen tombol_otw_perahu

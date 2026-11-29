@@ -14,15 +14,26 @@ init python:
 
     pemain3_x = 800.0
     pemain3_y = 1350.0
-    kec_jalan3 = 6.8
+    kec_jalan3 = 7.4
     arah3 = "kanan"
 
     SPRITE_ARAH3 = {
-        "kanan":    "nelayan_kanan.png",
-        "kiri":     "nelayan_kiri.png",
-        "depan":    "nelayan_depan.png",
-        "belakang": "nelayan_belakang.png",
+        "kanan":    "nelayan_kanan1.png",
+        "kiri":     "nelayan_kiri1.png",
+        "depan":    "nelayan_depan1.png",
+        "belakang": "nelayan_belakang1.png",
     }
+
+    SPRITE_JALAN3 = {
+        "kanan":    ("nelayan_kanan1.png",    "nelayan_kanan2.png", "nelayan_kanan3.png"),
+        "kiri":     ("nelayan_kiri1.png",     "nelayan_kiri2.png",  "nelayan_kiri3.png"),
+        "depan":    ("nelayan_depan1.png",    "nelayan_depan2.png"),
+        "belakang": ("nelayan_belakang1.png", "nelayan_belakang2.png"),
+    }
+
+    frame_jalan3_idx = 0
+    timer_anim_jalan3 = 0.0
+    INTERVAL_LANGKAH3 = 0.14
 
     kam3_x = pemain3_x
     kam3_y = pemain3_y
@@ -44,7 +55,7 @@ init python:
 
     buah_target3 = None
     buah_terakhir3 = None
-    jarak_dekat_buah3 = 130.0
+    jarak_dekat_buah3 = 135.0
 
     # --- State Arena 150 Detik, Panen & Hewan Pengejar ---
     waktu_hutan3 = 150.0
@@ -52,7 +63,7 @@ init python:
     progres_panen3 = 0.0
     cooldown_f3 = 0.0
     hewan_penangkap3 = "monyet"
-    status_hutan3 = "Waktu 150 detik! Kelilingi hutan (WASD/Panah), tekan SPASI panen buah, tekan F usir hewan!"
+    status_hutan3 = "Waktu 150 detik! Kelilingi hutan (WASD/Panah), tekan SPASI panen buah, tekan F usir hewan tanpa ampun!"
 
     # tiap elemen: {"jenis": "monyet"/"orang_utan", "x": ..., "y": ..., "cd_serudug": 0.0}
     hewan_di_hutan3 = []
@@ -60,8 +71,24 @@ init python:
     def clamp3(val, lo, hi):
         return max(lo, min(hi, val))
 
+    def _sprite_tersedia3(nama_sprite):
+        tag_saja = nama_sprite.rsplit(".", 1)[0]
+        return (
+            renpy.has_image(tag_saja)
+            or renpy.loadable("images/" + nama_sprite)
+            or renpy.loadable(nama_sprite)
+        )
+
+    def get_sprite_nelayan3_aktif():
+        frames = SPRITE_JALAN3[arah3]
+        tersedia = [f for f in frames if _sprite_tersedia3(f)]
+        if not tersedia:
+            return SPRITE_ARAH3[arah3]
+        aman_idx = frame_jalan3_idx % len(tersedia)
+        return tersedia[aman_idx]
+
     def reset_hutan_tantangan3():
-        global pemain3_x, pemain3_y, arah3, kam3_x, kam3_y
+        global pemain3_x, pemain3_y, arah3, frame_jalan3_idx, timer_anim_jalan3, kam3_x, kam3_y
         global t3_kiri, t3_kanan, t3_atas, t3_bawah
         global buah_target3, buah_terakhir3, waktu_hutan3
         global sedang_panen3, progres_panen3, cooldown_f3, hewan_penangkap3, hewan_di_hutan3, status_hutan3
@@ -69,6 +96,8 @@ init python:
         pemain3_x = 800.0
         pemain3_y = 1350.0
         arah3 = "kanan"
+        frame_jalan3_idx = 0
+        timer_anim_jalan3 = 0.0
         t3_kiri = False
         t3_kanan = False
         t3_atas = False
@@ -85,14 +114,17 @@ init python:
         cooldown_f3 = 0.0
         hewan_penangkap3 = "monyet"
         hewan_di_hutan3 = []
-        status_hutan3 = "Waktu 150 detik! Kelilingi hutan (WASD/Panah), tekan SPASI panen buah, tekan F usir hewan!"
+        status_hutan3 = "Waktu 150 detik! Kelilingi hutan (WASD/Panah), tekan SPASI panen buah, tekan F usir hewan tanpa ampun!"
 
         sinkron_kamera3()
 
     def siapkan_ulang_ronde_hutan3():
+        global frame_jalan3_idx, timer_anim_jalan3
         global t3_kiri, t3_kanan, t3_atas, t3_bawah
         global sedang_panen3, progres_panen3, cooldown_f3, hewan_di_hutan3, status_hutan3
 
+        frame_jalan3_idx = 0
+        timer_anim_jalan3 = 0.0
         t3_kiri = False
         t3_kanan = False
         t3_atas = False
@@ -101,7 +133,7 @@ init python:
         progres_panen3 = 0.0
         cooldown_f3 = 0.0
         hewan_di_hutan3 = []
-        status_hutan3 = "Awas monyet & gorila/orang utan! Tekan SPASI untuk panen buah & tekan F untuk mengusir!"
+        status_hutan3 = "Awas monyet & gorila/orang utan! Tekan SPASI panen cepat & tekan F hajar/usir hewan!"
 
     def sinkron_kamera3():
         global kam3_x, kam3_y
@@ -155,14 +187,14 @@ init python:
             sedang_panen3 = True
             progres_panen3 = 0.0
             munculkan_hewan_di_hutan3(terdekat["x"], terdekat["y"])
-            status_hutan3 = "Hewan mengejar! Tekan SPASI untuk panen " + terdekat["nama"] + " & tekan F untuk mengusirnya!"
+            status_hutan3 = "Hewan mengejar! Hajar pakai F & tekan SPASI terus untuk panen " + terdekat["nama"] + "!"
 
         ada_hewan_mepet = any(
-            math.hypot(pemain3_x - h["x"], pemain3_y - h["y"]) <= 85.0
+            math.hypot(pemain3_x - h["x"], pemain3_y - h["y"]) <= 65.0
             for h in hewan_di_hutan3
         )
 
-        tambahan = 4.5 if ada_hewan_mepet else 8.5
+        tambahan = 9.5 if ada_hewan_mepet else 14.0
         progres_panen3 = min(100.0, progres_panen3 + tambahan)
 
         # Dapat 1 buah -> tambah makanan, hapus buah ini, tapi lanjut di arena hutan untuk ambil buah lain
@@ -180,7 +212,7 @@ init python:
                 renpy.hide_screen("rpg_hutan_tantangan3")
                 renpy.jump("ending")
             else:
-                status_hutan3 = "Dapat " + terdekat["nama"] + " (+1 Makanan)! Sisa " + str(sisa_buah) + " titik buah lagi, lanjut kelilingi hutan!"
+                status_hutan3 = "Dapat " + terdekat["nama"] + " (+1 Makanan)! Sisa " + str(sisa_buah) + " titik buah lagi, gas terus!"
 
     def aksi_bertarung_f_hutan3():
         global cooldown_f3, status_hutan3, hewan_di_hutan3
@@ -188,25 +220,25 @@ init python:
         if cooldown_f3 > 0.0 or not hewan_di_hutan3:
             return
 
-        cooldown_f3 = 0.22
+        cooldown_f3 = 0.12
         terdorong = 0
         for h in hewan_di_hutan3:
             vx = h["x"] - pemain3_x
             vy = h["y"] - pemain3_y
             dist = math.hypot(vx, vy)
-            if dist <= 260.0:
+            if dist <= 320.0:
                 if dist < 1.0:
                     vx, vy, dist = 1.0, 0.0, 1.0
-                h["x"] = clamp3(h["x"] + (vx / dist) * 155.0, 80.0, MAP3_W - 80.0)
-                h["y"] = clamp3(h["y"] + (vy / dist) * 155.0, 80.0, MAP3_H - 80.0)
-                h["cd_serudug"] = 0.50
+                h["x"] = clamp3(h["x"] + (vx / dist) * 240.0, 80.0, MAP3_W - 80.0)
+                h["y"] = clamp3(h["y"] + (vy / dist) * 240.0, 80.0, MAP3_H - 80.0)
+                h["cd_serudug"] = 0.90
                 terdorong += 1
 
         if terdorong > 0:
-            status_hutan3 = "Hewan terdorong mundur! Cepat tekan SPASI lagi untuk panen buah!"
+            status_hutan3 = "Bantai/usir tanpa ampun! Hewan mental jauh, sikat SPASI buat panen buah!"
 
     def update_hutan_realtime3():
-        global pemain3_x, pemain3_y, arah3, buah_target3, waktu_hutan3
+        global pemain3_x, pemain3_y, arah3, frame_jalan3_idx, timer_anim_jalan3, buah_target3, waktu_hutan3
         global sedang_panen3, progres_panen3, cooldown_f3, hewan_penangkap3, status_hutan3, hewan_di_hutan3
 
         dt = 0.016
@@ -242,6 +274,16 @@ init python:
             arah3 = "depan"
         elif t3_atas:
             arah3 = "belakang"
+
+        jumlah_frame = max(1, len([f for f in SPRITE_JALAN3[arah3] if _sprite_tersedia3(f)]))
+        if dx != 0.0 or dy != 0.0:
+            timer_anim_jalan3 += dt
+            if timer_anim_jalan3 >= INTERVAL_LANGKAH3:
+                timer_anim_jalan3 -= INTERVAL_LANGKAH3
+                frame_jalan3_idx = (frame_jalan3_idx + 1) % jumlah_frame
+        else:
+            frame_jalan3_idx = 0
+            timer_anim_jalan3 = 0.0
 
         if dx != 0.0 and dy != 0.0:
             faktor = 1.0 / math.sqrt(2.0)
@@ -287,7 +329,7 @@ init python:
                     renpy.jump("tantangan3_ketangkap_hewan")
                     return
 
-            progres_panen3 = max(0.0, progres_panen3 - 2.5 * dt)
+            progres_panen3 = max(0.0, progres_panen3 - 1.2 * dt)
 
 
 # ==============================================================================
@@ -301,14 +343,17 @@ screen rpg_hutan_tantangan3():
 
     $ p_layar_x = int(off_x + pemain3_x)
     $ p_layar_y = int(off_y + pemain3_y)
+    $ sprite_nelayan3_saat_ini = get_sprite_nelayan3_aktif()
 
     $ p_panen = int(progres_panen3)
     $ sisa_detik3 = int(math.ceil(waktu_hutan3))
 
     add "#09170d"
 
-    # Peta hutan utama
+    # Peta hutan utama (dibuat agak gelap agar atmosfer hutan terasa)
     add "images/bg/tilemap_hutan.png":
+        at transform:
+            matrixcolor BrightnessMatrix(-0.15)
         xysize (int(MAP3_W), int(MAP3_H))
         xpos off_x
         ypos off_y
@@ -334,29 +379,29 @@ screen rpg_hutan_tantangan3():
             anchor (0.5, 0.5)
             xysize (135, 135)
 
-    # Karakter utama (tengok kiri / kanan / depan / belakang)
-    add SPRITE_ARAH3[arah3]:
+    # Karakter utama (tengok kiri / kanan / depan / belakang dengan frame jalan dinamis)
+    add sprite_nelayan3_saat_ini:
         xpos p_layar_x
         ypos p_layar_y
         anchor (0.5, 0.5)
-        zoom 0.130
+        zoom 0.15
 
-    # HUD status, timer 150 detik & bar panen
+    # HUD status, timer 150 detik & bar panen (diperkecil lebarnya agar tidak tabrakan dengan HUD kanan atas)
     frame:
         background "#000000bb"
         xpadding 22
         ypadding 14
         xpos 360
         ypos 25
-        xsize 1120
+        xsize 980
 
         has vbox
         spacing 8
 
         hbox:
             xfill True
-            text "[status_hutan3]" size 19 color "#ffffff" yalign 0.5
-            text "Sisa Waktu: [sisa_detik3]d" size 21 color "#fbbf24" bold True xalign 1.0 yalign 0.5
+            text "[status_hutan3]" size 18 color "#ffffff" yalign 0.5
+            text "Sisa Waktu: [sisa_detik3]d" size 20 color "#fbbf24" bold True xalign 1.0 yalign 0.5
 
         if sedang_panen3 or progres_panen3 > 0.0:
             vbox:
@@ -399,15 +444,21 @@ screen rpg_hutan_tantangan3():
 # ALUR CERITA TANTANGAN 3
 # ==============================================================================
 label tantangan3:
+    stop music fadeout 0.8
+    play music "audio/tantangan3.wav"
     show screen hud_resource_nelayan
     scene black with dissolve
     $ reset_hutan_tantangan3()
 
-    nelayan "Aku masuk ke area hutan... waktuku 150 detik. Ada beberapa titik buah, tapi monyet dan gorila/orang utan juga mengintai."
-    nelayan "Kelilingi hutan dengan WASD/Panah, tekan SPASI untuk panen buah, dan tekan F untuk mengusir hewan yang mengejar!"
+    nelayan "Baiklah, sekarang aku harus melawati daerah hutan untuk sampai ke rumah."
+    nelayan "Huftt... Kenapa perjalanan pulang ini begitu panjang... "
+
+    narator "Bantu nelayan untuk sampai ke rumah dan ambillah beberapa buah dalam perjalanan"
+    narator "Jelajahi daerah hutan dengan WASD/Panah, tekan SPASI untuk panen buah, dan tekan F untuk mengusir hewan yang mengejar!"
 
     call screen rpg_hutan_tantangan3
 
+    stop music fadeout 1.0
     jump ending
 
 
@@ -430,8 +481,11 @@ label tantangan3_ketangkap_hewan:
         menu:
             "Ulangi di hutan (Sisa Hati: [hati])":
                 $ siapkan_ulang_ronde_hutan3()
+                play music "audio/tantangan3.wav"
                 call screen rpg_hutan_tantangan3
+                stop music fadeout 1.0
                 jump ending
     else:
         nelayan "Hatiku sudah habis... tapi setidaknya perjalanan ini membawaku sampai di akhir cerita."
+        stop music fadeout 1.0
         jump happy_ending

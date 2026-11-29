@@ -99,6 +99,7 @@ screen say(who, what):
 
     window:
         id "window"
+        background ("#0b0c10e6" if what else None)
 
         if who is not None:
 
@@ -109,12 +110,10 @@ screen say(who, what):
 
         text what id "what"
 
-
     ## If there's a side image, display it above the text. Do not display on the
     ## phone variant - there's no room.
     if not renpy.variant("small"):
         add SideImage() xalign 0.0 yalign 1.0
-
 
 ## Make the namebox available for styling through the Character object.
 init python:
@@ -217,17 +216,30 @@ style choice_button is button
 style choice_button_text is button_text
 
 style choice_vbox:
-    xalign 0.5
-    ypos 405
-    yanchor 0.5
+    xalign 0.35
+    yalign 0.52
+    spacing 18
 
-    spacing gui.choice_spacing
+   
 
-style choice_button is default:
-    properties gui.button_properties("choice_button")
+style choice_button:
+    xsize 680
+    ysize 78
+    xpadding 32
+    ypadding 18
+    background Frame(Solid("#0b131ee6"), 12, 12)
+    hover_background Frame(Solid("#172538f5"), 12, 12)
+    insensitive_background Frame(Solid("#0b131e88"), 12, 12)
 
-style choice_button_text is default:
-    properties gui.text_properties("choice_button")
+style choice_button_text:
+    xalign 0.0
+    yalign 0.5
+    text_align 0.0
+    size 26
+    bold True
+    color "#f8fafc"
+    hover_color "#fbbf24"
+    insensitive_color "#64748b"
 
 
 ## Quick Menu screen ###########################################################
@@ -353,6 +365,7 @@ style navigation_button_text:
 # ==========================================
 # CUSTOM MAIN MENU - TitikTemu
 # ==========================================
+define config.main_menu_music = "audio/opening_.mp3"
 screen main_menu():
     tag menu
 
@@ -373,7 +386,7 @@ screen main_menu():
         textbutton "CREDITS" action ShowMenu("credits") xalign 1.0 text_style "TitikTemu_menu_btn"
         textbutton "EXIT" action Quit(confirm=not main_menu) xalign 1.0 text_style "TitikTemu_menu_btn"
 
-
+        
 # DEFINISI STYLE TAMPILAN
 style TitikTemu_title_text:
     size 65
@@ -1241,7 +1254,7 @@ style skip_text:
 style skip_triangle:
     ## We have to use a font that has the BLACK RIGHT-POINTING SMALL TRIANGLE
     ## glyph in it.
-    font "DejaVuSans.ttf"
+    font "fonts/special.ttf"
 
 
 ## Notify screen ###############################################################

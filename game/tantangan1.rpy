@@ -17,13 +17,17 @@ init python:
     kecepatan_gerak = 6.5          # Kecepatan jalan nelayan per tick (~60x/detik)
     arah_hadapan = "kanan"         # Arah sprite aktif: "kanan", "kiri", "depan", "belakang"
 
-    # Pemetaan 4 gambar karakter sesuai arah hadapan
-    sprite_arah = {
-        "kanan":    "nelayan_kanan.png",
-        "kiri":     "nelayan_kiri.png",
-        "depan":    "nelayan_depan.png",
-        "belakang": "nelayan_belakang.png",
+    # Pemetaan frame jalan untuk tiap arah hadapan (kanan: 3 frame, arah lain: 2 frame)
+    SPRITE_JALAN = {
+        "kanan":    ("nelayan_kanan1.png",    "nelayan_kanan2.png", "nelayan_kanan3.png"),
+        "kiri":     ("nelayan_kiri1.png",     "nelayan_kiri2.png"),
+        "depan":    ("nelayan_depan1.png",    "nelayan_depan2.png"),
+        "belakang": ("nelayan_belakang1.png", "nelayan_belakang2.png"),
     }
+
+    frame_jalan_idx = 0            # Indeks frame aktif (0, 1, atau 2 sesuai jumlah frame arah)
+    timer_anim_jalan = 0.0         # Akumulasi waktu untuk mengganti langkah kaki
+    INTERVAL_LANGKAH = 0.16        # Jeda ganti frame (detik) tiap langkah agar natural
 
     perahu_x = 3280.0              # Koordinat X target perahu di dunia map (dekat ujung dermaga)
     perahu_y = 1300.0              # Koordinat Y target perahu di dunia map
@@ -38,22 +42,28 @@ init python:
     gerak_atas = False
     gerak_bawah = False
 
-    # --- Pengaturan Mini-Game Berlayar Setelah Naik Perahu (Target ~90 Detik) ---
+    # --- Pengaturan Mini-Game Berlayar Setelah Naik Perahu (Target ~30 Detik) ---
     ketahanan_perahu = 100         # Nyawa/ketahanan perahu (0 = gagal, >0 = aman)
     jarak_ditempuh = 0.0           # Jarak berlayar yang sudah ditempuh
     target_jarak_laut = 3600.0     # Target jarak sampai selesai berlayar
-    kecepatan_maju_laut = 1.92     # Kecepatan maju progres (~40/detik -> ~90 detik hingga 100%)
+    kecepatan_maju_laut = 1.92     # Kecepatan maju progres (~120/detik -> sekitar 30 detik hingga 100%)
     kecepatan_scroll_laut = 7.5    # Kecepatan visual scrolling tilemap laut ke bawah
     kecepatan_belok = 9.0          # Kecepatan geser kiri/kanan saat menghindari rintangan
 
     jumlah_kena_obstacle1 = 0      # Hitungan kena obstacle (tiap 3x mengurangi 1 hati)
 
-    kapal_x = 960.0                # Posisi X perahu pemain di layar laut
-    kapal_y = 790.0                # Posisi Y perahu pemain di layar laut
-    batas_kiri_laut = 360.0        # Batas gerak kiri di area laut
-    batas_kanan_laut = 1560.0      # Batas gerak kanan di area laut
+    # Animasi mendayung perahu (depan & belakang: _1 dan _2)
+    SPRITE_DAYUNG = ("nelayan_naik_perahu_1.png", "nelayan_naik_perahu_2.png")
+    frame_dayung_idx = 0           # 0 = nelayan_naik_perahu_1, 1 = nelayan_naik_perahu_2
+    timer_anim_dayung = 0.0        # Akumulasi waktu ayunan dayung
+    INTERVAL_DAYUNG = 0.24         # Jeda ganti frame dayung (detik)
 
-    bg_laut_offset_y = 0.0         # Offset animasi tilemap laut bergerak ke bawah
+    kapal_x = 960.0                # Posisi X perahu pemain di layar laut penuh
+    kapal_y = 820.0                # Posisi Y perahu pemain di layar laut penuh
+    batas_kiri_laut = 140.0        # Batas gerak kiri di area laut penuh
+    batas_kanan_laut = 1780.0      # Batas gerak kanan di area laut penuh
+
+    bg_laut_offset_y = 0.0         # Offset animasi tilemap laut bergerak ke bawah (tinggi layar 1080)
     rintangan_laut = []            # List rintangan aktif: [x, y, radius, cooldown_tabrak]
     spawn_cooldown = 0.0           # Timer jeda kemunculan rintangan baru
 
@@ -67,14 +77,26 @@ init python:
         # Membatasi nilai `val` agar selalu berada di antara `lo` dan `hi`
         return max(lo, min(hi, val))
 
+    def get_sprite_nelayan_aktif():
+        # Mengembalikan sprite arah saat ini sesuai jumlah frame pada tuple arah tersebut
+        frames = SPRITE_JALAN[arah_hadapan]
+        aman_idx = frame_jalan_idx % len(frames)
+        return frames[aman_idx]
+
+    def get_sprite_perahu_aktif():
+        # Mengembalikan sprite dayung saat ini (selang-seling nelayan_naik_perahu_1 & _2)
+        return SPRITE_DAYUNG[frame_dayung_idx]
+
     def reset_rpg_pulau():
-        # Mengembalikan posisi nelayan, arah hadapan, status tombol, dan kamera ke awal
-        global pemain_x, pemain_y, arah_hadapan
+        # Mengembalikan posisi nelayan, arah hadapan, frame langkah, status tombol, dan kamera ke awal
+        global pemain_x, pemain_y, arah_hadapan, frame_jalan_idx, timer_anim_jalan
         global gerak_kiri, gerak_kanan, gerak_atas, gerak_bawah
 
         pemain_x = 760.0
         pemain_y = 1480.0
         arah_hadapan = "kanan"
+        frame_jalan_idx = 0
+        timer_anim_jalan = 0.0
         gerak_kiri = False
         gerak_kanan = False
         gerak_atas = False
@@ -100,8 +122,8 @@ init python:
             kamera_y = clamp(pemain_y, min_cam_y, max_cam_y)
 
     def update_posisi_tantangan1():
-        # Dijalankan tiap ~0.016 detik untuk menggerakkan nelayan, update arah, kamera, & cek target
-        global pemain_x, pemain_y, arah_hadapan
+        # Dijalankan tiap ~0.016 detik untuk menggerakkan nelayan, update arah & animasi jalan, kamera, & cek target
+        global pemain_x, pemain_y, arah_hadapan, frame_jalan_idx, timer_anim_jalan
 
         dx = 0.0
         dy = 0.0
@@ -124,6 +146,18 @@ init python:
             arah_hadapan = "depan"
         elif gerak_atas:
             arah_hadapan = "belakang"
+
+        jumlah_frame = len(SPRITE_JALAN[arah_hadapan])
+        sedang_jalan = (dx != 0.0 or dy != 0.0)
+        if sedang_jalan:
+            timer_anim_jalan += 0.016
+            if timer_anim_jalan >= INTERVAL_LANGKAH:
+                timer_anim_jalan -= INTERVAL_LANGKAH
+                frame_jalan_idx = (frame_jalan_idx + 1) % jumlah_frame
+        else:
+            # Saat berhenti, kembali ke pose 1 agar tidak menggantung di tengah ayunan langkah
+            frame_jalan_idx = 0
+            timer_anim_jalan = 0.0
 
         # Menormalkan kecepatan gerak diagonal agar tidak lebih cepat saat menekan 2 tombol
         if dx != 0.0 and dy != 0.0:
@@ -151,12 +185,12 @@ init python:
         global ketahanan_perahu, jarak_ditempuh, kapal_x, kapal_y
         global bg_laut_offset_y, rintangan_laut, spawn_cooldown
         global layar_kiri, layar_kanan, layar_atas, layar_bawah
-        global jumlah_kena_obstacle1
+        global jumlah_kena_obstacle1, frame_dayung_idx, timer_anim_dayung
 
         ketahanan_perahu = 100
         jarak_ditempuh = 0.0
         kapal_x = 960.0
-        kapal_y = 790.0
+        kapal_y = 820.0
         bg_laut_offset_y = 0.0
         rintangan_laut = []
         spawn_cooldown = 0.0
@@ -165,12 +199,14 @@ init python:
         layar_atas = False
         layar_bawah = False
         jumlah_kena_obstacle1 = 0
+        frame_dayung_idx = 0
+        timer_anim_dayung = 0.0
 
     def update_berlayar_tantangan1():
-        # Loop logika berlayar: gerak kapal, scrolling ombak, spawn rintangan, & deteksi tabrakan
+        # Loop logika berlayar: gerak kapal, animasi dayung, scrolling ombak, spawn rintangan, & deteksi tabrakan
         global ketahanan_perahu, jarak_ditempuh, kapal_x, kapal_y
         global bg_laut_offset_y, rintangan_laut, spawn_cooldown
-        global jumlah_kena_obstacle1
+        global jumlah_kena_obstacle1, frame_dayung_idx, timer_anim_dayung
 
         dx = 0.0
         dy = 0.0
@@ -184,17 +220,23 @@ init python:
             dy += 0.6
 
         kapal_x = clamp(kapal_x + (dx * kecepatan_belok), batas_kiri_laut, batas_kanan_laut)
-        kapal_y = clamp(kapal_y + (dy * kecepatan_belok), 220.0, 920.0)
+        kapal_y = clamp(kapal_y + (dy * kecepatan_belok), 240.0, 960.0)
 
-        # Progres berlayar ~90 detik menuju 100%, sementara tilemap laut tetap melaju mulus
+        # Animasi mendayung terus bergantian depan/belakang selama perahu melaju
+        timer_anim_dayung += 0.016
+        if timer_anim_dayung >= INTERVAL_DAYUNG:
+            timer_anim_dayung -= INTERVAL_DAYUNG
+            frame_dayung_idx = 1 - frame_dayung_idx
+
+        # Progres berlayar ~30 detik menuju 100%, sementara tilemap laut tetap melaju mulus penuh layar
         jarak_ditempuh += kecepatan_maju_laut
-        bg_laut_offset_y = (bg_laut_offset_y + kecepatan_scroll_laut * 1.4) % 920.0
+        bg_laut_offset_y = (bg_laut_offset_y + kecepatan_scroll_laut * 1.4) % 1080.0
 
         # Memunculkan rintangan baru secara berkala dari atas jalur laut
         spawn_cooldown -= 0.016
         if spawn_cooldown <= 0.0:
             spawn_cooldown = 0.85
-            rx = random.uniform(batas_kiri_laut + 60.0, batas_kanan_laut - 60.0)
+            rx = random.uniform(batas_kiri_laut + 80.0, batas_kanan_laut - 80.0)
             ry = -80.0
             radius = random.uniform(48.0, 72.0)
             rintangan_laut.append([rx, ry, radius, 0.0])
@@ -249,6 +291,7 @@ screen rpg_tantangan1():
     $ layar_pemain_y = int(offset_map_y + pemain_y)
     $ layar_perahu_x = int(offset_map_x + perahu_x)
     $ layar_perahu_y = int(offset_map_y + perahu_y)
+    $ sprite_nelayan_saat_ini = get_sprite_nelayan_aktif()
 
     add "#000000"
 
@@ -267,8 +310,8 @@ screen rpg_tantangan1():
         anchor (0.5, 0.5)
         zoom 0.30
 
-    # Sprite karakter nelayan sesuai arah hadapan saat ini
-    add sprite_arah[arah_hadapan]:
+    # Sprite karakter nelayan sesuai arah hadapan dan frame langkah kaki saat ini
+    add sprite_nelayan_saat_ini:
         xpos layar_pemain_x
         ypos layar_pemain_y
         anchor (0.5, 0.5)
@@ -309,7 +352,7 @@ screen rpg_tantangan1():
 
 
 # ==============================================================================
-# SCREEN 2: BERLAYAR DI LAUT HINDARI RINTANGAN
+# SCREEN 2: BERLAYAR DI LAUT HINDARI RINTANGAN (FULL LANDSCAPE 1920x1080)
 # ==============================================================================
 screen berlayar_tantangan1():
     modal True
@@ -317,43 +360,36 @@ screen berlayar_tantangan1():
     # Persentase progres berlayar (0% - 100%)
     $ persen_jarak = int(min(100, (jarak_ditempuh / target_jarak_laut) * 100))
     $ scroll_y = int(bg_laut_offset_y)
+    $ sprite_perahu_saat_ini = get_sprite_perahu_aktif()
 
-    add "#071019"
+    add "#0b1926"
 
-    # Area jalur berlayar di tengah layar
-    frame:
-        xalign 0.5
-        yalign 0.5
-        xsize 1320
-        ysize 920
-        background "#0b1926"
+    # Tilemap laut penuh layar 1920x1080 bergerak ke bawah secara mulus
+    add "tilemap_laut":
+        xysize (1920, 1080)
+        xpos 0
+        ypos (scroll_y - 1080)
 
-        # Tilemap laut bergerak ke bawah secara mulus agar perahu terasa melaju ke atas
-        add "tilemap_laut":
-            xysize (1320, 920)
-            xpos 0
-            ypos (scroll_y - 920)
+    add "tilemap_laut":
+        xysize (1920, 1080)
+        xpos 0
+        ypos scroll_y
 
-        add "tilemap_laut":
-            xysize (1320, 920)
-            xpos 0
-            ypos scroll_y
-
-        # Render rintangan batu karang (baru_karang) yang turun ke arah perahu
-        for r in rintangan_laut:
-            $ diam = int(r[2] * 7)
-            add "batu_karang":
-                xysize (diam, diam)
-                xpos int(r[0] - 300)
-                ypos int(r[1] - 80)
-                anchor (0.5, 0.5)
-
-        # Sprite nelayan yang sudah naik perahu
-        add "nelayan_naik_perahu":
-            xpos int(kapal_x - 300)
-            ypos int(kapal_y - 80)
+    # Render rintangan batu karang yang turun ke arah perahu di seluruh lebar layar
+    for r in rintangan_laut:
+        $ diam = int(r[2] * 7)
+        add "batu_karang":
+            xysize (diam, diam)
+            xpos int(r[0])
+            ypos int(r[1])
             anchor (0.5, 0.5)
-            zoom 0.22
+
+    # Sprite nelayan mendayung perahu (bergantian frame _1 dan _2)
+    add sprite_perahu_saat_ini:
+        xpos int(kapal_x)
+        ypos int(kapal_y)
+        anchor (0.5, 0.5)
+        zoom 0.22
 
     # HUD ketahanan perahu & progres jarak berlayar (ditampilkan dalam persentase)
     frame:
@@ -408,6 +444,7 @@ screen berlayar_tantangan1():
 # ALUR CERITA TANTANGAN 1
 # ==============================================================================
 label tantangan1:
+    show screen hud_resource_nelayan
     scene black with dissolve
     $ reset_rpg_pulau()
 
@@ -420,6 +457,10 @@ label tantangan1_sampai_perahu:
     scene black with dissolve
     pause 0.2
     $ reset_mini_game_laut()
+
+    # Stop musik sebelumnya, lalu mulai putar laut.ogg pas main obstacle laut
+    stop music fadeout 0.8
+    play music "audio/laut.ogg"
 
     nelayan "Perahunya sudah siap! Aku harus segera mengemudikannya melewati perairan berbahaya ini."
 
@@ -445,6 +486,8 @@ label tantangan1_kapal_gagal:
 
 
 label tantangan1_berhasil_berlayar:
+    # Hentikan laut.ogg begitu sesi berlayar obstacle laut beres
+    stop music fadeout 1.0
     jump tantangan2
 
     return

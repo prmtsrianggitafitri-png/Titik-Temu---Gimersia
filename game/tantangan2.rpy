@@ -12,7 +12,7 @@ init python:
         },
         "rumah_adat": {
             "gambar": "rumah_adat",
-            "judul": "Rumah Adat Sunda (Julang Ngapak)",
+            "judul": "Rumah Adat Sunda",
             "pesan_menang": "Kamu, telah berhasil menemukan rumah ini adalah salah satu rumah adat yang ada di jawa barat. Silahkan lanjutkan ke perjalanan berikutnya."
         },
         "angklung": {
@@ -194,7 +194,7 @@ screen popup_pilih_puzzle_p2():
         has vbox
         spacing 24
 
-        text "PILIH SOSOK / OBJEK YANG AKAN DISUSUN" size 32 color "#fbbf24" bold True xalign 0.5
+        text "PILIH OBJEK YANG AKAN DISUSUN" size 32 color "#fbbf24" bold True xalign 0.5
         text "Pilih salah satu gambar di bawah ini, lalu susun 16 kepingannya dalam waktu 90 detik." size 22 color "#e2e8f0" xalign 0.5
 
         hbox:
@@ -242,7 +242,7 @@ screen dragdrop_tantangan2():
     $ info_aktif = DATA_PUZZLE_JABAR[puzzle_terpilih]
     $ nama_gambar_aktif = info_aktif["gambar"]
 
-    add "bg_adegan2a"
+    add "bg_puzzzle"
     add "#0a0e17e6"
 
     frame:
@@ -251,7 +251,7 @@ screen dragdrop_tantangan2():
         xpadding 28
         ypadding 14
         xalign 0.5
-        ypos 30
+        ypos 90
 
         hbox:
             xfill True
@@ -356,10 +356,12 @@ label tantangan2:
     show overlay_gelap
     with dissolve
 
-    show nelayan_khawatir:
+    play music "audio/puzzle.mp3"
+
+    show nelayan _kuyup:
         xalign 0.95
-        yalign 0.95
-        zoom 0.5
+        yalign 1.0
+        zoom 1.5
     with dissolve
 
     nelayan "Akhirnya sampai.. Aku harus segera pulang sekarang."
@@ -369,7 +371,7 @@ label tantangan2:
 
     show siluet:
         xalign 0.03
-        yalign 0.95
+        yalign 1.0
         zoom 0.3
         xoffset -350
         alpha 0.0
@@ -407,7 +409,7 @@ label tantangan2_berhasil:
     $ info_menang = DATA_PUZZLE_JABAR[puzzle_terpilih]
     $ teks_kemenangan = info_menang["pesan_menang"]
 
-    scene bg_adegan2a
+    scene bg_puzzzle
     show overlay_gelap
     with dissolve
 
@@ -421,5 +423,7 @@ label tantangan2_berhasil:
 
     hide expression info_menang["gambar"]
     with dissolve
+
+    stop music fadeout 1.0
 
     jump tantangan3
